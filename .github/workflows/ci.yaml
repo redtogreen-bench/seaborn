@@ -1,7 +1,6 @@
 name: CI
 
 on: push
-
 permissions:
   contents: read
 
@@ -14,7 +13,7 @@ env:
 
 jobs:
   build-docs:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       pypi_wayback:
         image: ghcr.io/waleko/pypi-wayback
@@ -52,7 +51,8 @@ jobs:
 
 
   run-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     services:
       pypi_wayback:
         image: ghcr.io/waleko/pypi-wayback
@@ -88,8 +88,14 @@ jobs:
         if [[ ${{matrix.install}} == 'full' ]]; then EXTRAS=',stats'; fi
         if [[ ${{matrix.deps }} == 'pinned' ]]; then DEPS='-r ci/deps_pinned.txt'; fi
         pip install .[dev$EXTRAS] $DEPS
+        pip install pytest-timeout
 
+    # Each test normally takes seconds; fail a stuck test after 5 minutes
+    # (with a traceback) instead of letting the job hang for 6 hours.
     - name: Run tests
+      timeout-minutes: 20
+      env:
+        PYTEST_ADDOPTS: --timeout=300 --timeout-method=thread
       run: make test
 
     - name: Upload coverage
@@ -97,7 +103,7 @@ jobs:
       if: ${{ success() }}
 
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       pypi_wayback:
         image: ghcr.io/waleko/pypi-wayback
